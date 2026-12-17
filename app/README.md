@@ -17,4 +17,4 @@ short_description: Identify 38 plant leaf diseases from a single photo
 Upload a photo of a leaf to get the crop and disease, with confidence scores.
 It's a MobileNetV2 model fine-tuned on PlantVillage with TensorFlow / Keras.
 
-Code, training notebook and results: https://github.com/YOUR-USERNAME/plant-disease-detector
+Code, training notebook and results: https://github.com/syedhusain-max/plant-disease-detector
