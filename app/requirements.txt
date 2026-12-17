@@ -1,0 +1,5 @@
+tensorflow-cpu
+keras>=3
+gradio>=5,<7
+numpy
+pillow

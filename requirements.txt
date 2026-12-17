@@ -1,0 +1,7 @@
+tensorflow>=2.16
+keras>=3
+scikit-learn
+matplotlib
+numpy
+pillow
+gradio>=5,<7
