@@ -4,7 +4,7 @@
 It covers 38 classes across 14 crops, including tomato, potato, apple, grape and corn.
 
 [![Live demo](https://img.shields.io/badge/🤗%20Live%20demo-Hugging%20Face-yellow)](https://huggingface.co/spaces/YOUR-HF-USERNAME/plant-disease-detector)
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/YOUR-USERNAME/plant-disease-detector/blob/main/notebooks/train_colab.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/syedhusain-max/plant-disease-detector/blob/main/notebooks/train_colab.ipynb)
 ![Python](https://img.shields.io/badge/Python-3.10+-blue)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras%203-orange)
 
