@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plant Disease Detector</title>
+<meta name="description" content="Upload a photo of a leaf and a deep-learning model identifies 38 crop diseases, running entirely in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath fill=%27%232e6b3c%27 d=%27M52 10C30 10 12 22 12 42c0 4 1 8 3 11 3-12 11-22 24-28-11 8-18 17-21 30 3 1 6 1 9 1 19 0 27-18 25-46z%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="model.onnx" as="fetch" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+
+  <header class="intro">
+    <h1>Which disease is on this leaf?</h1>
+    <p class="lede">Upload a photo of a single leaf. A deep-learning model identifies 38 crop diseases and healthy leaves across 14 crops. It runs entirely in your browser, so your photo never leaves your device.</p>
+  </header>
+
+  <section class="bench" aria-label="Try it">
+    <div class="sheet" id="sheet">
+      <label class="drop" id="drop" for="file">
+        <img id="specimen" alt="" hidden>
+        <span class="drop-empty" id="drop-empty">
+          <svg class="leaf-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M52 10C30 10 12 22 12 42c0 4 1 8 3 11 3-12 11-22 24-28-11 8-18 17-21 30 3 1 6 1 9 1 19 0 27-18 25-46z"/></svg>
+          <span class="drop-title">Drop a leaf photo here</span>
+          <span class="drop-hint">or choose a file. Photograph one leaf up close, filling most of the frame. It works on leaves only, not fruit, flowers or whole plants.</span>
+        </span>
+      </label>
+      <input type="file" id="file" accept="image/*" class="visually-hidden">
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-primary" id="choose">Upload a leaf photo</button>
+        <label class="btn btn-quiet camera-only" for="camera">Take a photo</label>
+        <input type="file" id="camera" accept="image/*" capture="environment" class="visually-hidden">
+      </div>
+    </div>
+
+    <aside class="readout" aria-live="polite">
+      <article class="slip" id="slip" data-state="loading">
+        <h2 class="slip-head">Determination</h2>
+        <dl class="slip-fields">
+          <div><dt>Plant</dt><dd id="f-plant">&nbsp;</dd></div>
+          <div><dt>Condition</dt><dd id="f-condition">&nbsp;</dd></div>
+          <div><dt>Confidence</dt><dd id="f-confidence">&nbsp;</dd></div>
+          <div><dt>Identified by</dt><dd id="f-by">&nbsp;</dd></div>
+          <div><dt>Date</dt><dd id="f-date">&nbsp;</dd></div>
+        </dl>
+        <p class="slip-note" id="slip-note">Loading the model (9 MB, only the first time)…</p>
+      </article>
+
+      <section class="others" id="others" hidden>
+        <h3>Other possibilities</h3>
+        <ol id="others-list"></ol>
+      </section>
+    </aside>
+  </section>
+
+  <section class="examples" aria-labelledby="ex-title">
+    <h2 id="ex-title">No leaf to hand? Try one of these</h2>
+    <ul class="example-grid" id="examples"></ul>
+  </section>
+
+  <section class="facts" aria-labelledby="facts-title">
+    <h2 id="facts-title">How well it works</h2>
+    <div class="fact-grid">
+      <p><strong>96.1%</strong> of 5,417 studio test photos identified correctly. The model never saw these photos during training.</p>
+      <p><strong>50.4%</strong> of 236 real field photos identified correctly, and the right answer is in its top three for 79.7%. Up from 25% before it was trained on field photos.</p>
+      <p><strong>45,461</strong> leaf photos used for training: 43,471 studio photos (PlantVillage) and 1,990 real field photos (PlantDoc).</p>
+      <p><strong>9 MB</strong> model that runs on your device. No server, no upload, and it keeps working on a slow connection once loaded.</p>
+    </div>
+
+    <h3>Where it struggles</h3>
+    <p class="prose">Most training photos show single leaves on plain backgrounds, so it is most reliable on photos like the examples above. On real field photos it is right about half the time, so it tells you how sure it is: a plain answer, “possibly”, or “not sure”. It has never seen fruit, so a photo of diseased fruit or a whole tree (for example oranges with citrus greening) can get a confident wrong answer; orange, in particular, was only trained on close-up leaf photos. Plants outside the 14 crops below can’t be identified, and photos that look nothing like a leaf (a person, a cup) are declined instead of guessed. Its weakest classes are tomato early blight and corn grey leaf spot, which it sometimes confuses with similar-looking diseases. This is a portfolio project, not an agronomy tool.</p>
+
+    <details class="classes">
+      <summary>See all 38 leaf types it knows</summary>
+      <ul id="class-list"></ul>
+    </details>
+
+    <h3>How it was built</h3>
+    <p class="prose">A MobileNetV2 network, pretrained on ImageNet, was fine-tuned in two stages with TensorFlow and Keras on a free Colab GPU: first a new classification head with the backbone frozen, then the top 60 backbone layers with a very small learning rate. A first version trained only on studio photos scored 96% on studio photos but just 25% on real field photos, so this version also learns from real field photos, each shown six times per round so they aren’t drowned out. Field photos that duplicated test photos were removed first. The trained model was exported to ONNX and runs here with ONNX Runtime Web. Before publishing, its answers were checked against the original Keras model on 120 photos: the top five guesses matched on every one. To avoid confident nonsense on photos that aren't leaves, the page also compares each photo's internal fingerprint with the typical fingerprint of each leaf type, in studio and in field photos, and declines to answer when nothing is close.</p>
+  </section>
+
+  <footer class="footer">
+    <p>Built by Syed Mudassir Husain. Code, training notebook and results are on <a href="https://github.com/syedhusain-max/plant-disease-detector">GitHub</a>.</p>
+    <p class="credit">Leaf photos: PlantVillage dataset, Hughes &amp; Salathé (2015), <a href="https://arxiv.org/abs/1511.08060">arXiv:1511.08060</a>. Field photos: PlantDoc dataset, Singh et al. (2020), <a href="https://github.com/pratikkayal/PlantDoc-Dataset">CC BY 4.0</a>.</p>
+  </footer>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,309 @@
+:root {
+  --paper: #f5f7f1;
+  --sheet: #fdfdfb;
+  --ink: #1e2b21;
+  --ink-soft: #4d5a50;
+  --rule: #d3d9cb;
+  --leaf: #2e6b3c;
+  --leaf-wash: #e3ede2;
+  --necrosis: #7b4526;
+  --necrosis-wash: #f1e6dd;
+  --chlorosis: #8a7713;
+  --chlorosis-wash: #f4efd2;
+  --tape: rgba(222, 214, 178, 0.72);
+
+  --sans: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --type: "Courier Prime", "Courier New", Courier, monospace;
+
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5625rem;
+  --step-3: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--step-0);
+  line-height: 1.5;
+}
+
+a { color: var(--leaf); text-underline-offset: 0.18em; }
+a:hover { color: var(--ink); }
+
+:focus-visible {
+  outline: 3px solid var(--leaf);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.page {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 4vw, 2.5rem) 3rem;
+}
+
+/* ---------- intro ---------- */
+.intro { max-width: 40rem; }
+
+.intro h1 {
+  font-size: var(--step-3);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  margin: 0 0 1rem;
+}
+
+.lede {
+  font-size: var(--step-1);
+  line-height: 1.45;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* ---------- bench: sheet + readout ---------- */
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  align-items: start;
+  margin-top: clamp(1.75rem, 4vw, 2.75rem);
+}
+
+/* the herbarium sheet */
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  box-shadow: 0 1px 0 var(--rule), 0 14px 30px -22px rgba(30, 43, 33, 0.45);
+}
+
+.drop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1;
+  border: 1.5px dashed var(--rule);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.drop:hover, .drop.is-over { border-color: var(--leaf); background: var(--leaf-wash); }
+
+.drop.has-image { border-style: solid; border-color: transparent; background: none; cursor: default; }
+
+#specimen {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  display: block;
+}
+
+/* paper tape holding the specimen onto the sheet */
+.drop.has-image::before,
+.drop.has-image::after {
+  content: "";
+  position: absolute;
+  width: 18%;
+  height: 7%;
+  background: var(--tape);
+  box-shadow: 0 1px 2px rgba(30, 43, 33, 0.12);
+}
+.drop.has-image::before { top: 9%; left: 6%; transform: rotate(-34deg); }
+.drop.has-image::after { bottom: 9%; right: 6%; transform: rotate(-34deg); }
+
+.drop-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  padding: 1.5rem;
+  max-width: 22rem;
+}
+
+.leaf-mark { width: 3rem; height: 3rem; fill: var(--leaf); opacity: 0.85; }
+.drop-title { font-size: var(--step-1); font-weight: 600; }
+.drop-hint { color: var(--ink-soft); font-size: var(--step--1); }
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--step-0);
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--leaf);
+  cursor: pointer;
+  min-height: 2.875rem;
+  display: inline-flex;
+  align-items: center;
+}
+.btn-primary { background: var(--leaf); color: #fff; }
+.btn-primary:hover { background: #24562f; border-color: #24562f; }
+.btn-quiet { background: transparent; color: var(--leaf); }
+.btn-quiet:hover { background: var(--leaf-wash); }
+.btn:disabled { opacity: 0.55; cursor: progress; }
+
+/* camera button only where a camera is likely (touch devices) */
+.camera-only { display: none; }
+@media (hover: none) and (pointer: coarse) { .camera-only { display: inline-flex; } }
+
+/* ---------- determination slip ---------- */
+.readout { display: grid; gap: 1.5rem; }
+
+.slip {
+  background: #fffef8;
+  border: 1px solid #cfc8a6;
+  padding: 1.1rem 1.25rem 1.2rem;
+  font-family: var(--type);
+  box-shadow: 0 10px 22px -18px rgba(30, 43, 33, 0.55);
+  transform: rotate(-0.6deg);
+}
+
+.slip-head {
+  font-family: var(--type);
+  font-size: var(--step-1);
+  font-weight: 700;
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.slip-fields { margin: 0; display: grid; gap: 0.35rem; }
+
+.slip-fields div {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  border-bottom: 1px dotted #bdb69a;
+  padding-bottom: 0.3rem;
+}
+
+.slip-fields dt { color: var(--ink-soft); font-size: var(--step--1); }
+.slip-fields dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+.slip-note {
+  margin: 0.9rem 0 0;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.slip[data-state="healthy"] #f-condition { color: var(--leaf); }
+.slip[data-state="disease"] #f-condition { color: var(--necrosis); }
+.slip[data-state="unsure"] { border-color: #c9b75a; background: var(--chlorosis-wash); }
+.slip[data-state="unsure"] #f-condition { color: var(--chlorosis); }
+.slip[data-state="unknown"] { border-color: #c9b75a; background: var(--chlorosis-wash); }
+.slip[data-state="unknown"] #f-plant { color: var(--chlorosis); }
+.slip[data-state="error"] .slip-note { color: var(--necrosis); font-weight: 700; }
+
+.slip.is-placed { animation: place 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes place {
+  from { transform: translateY(-10px) rotate(-2.2deg); opacity: 0.4; }
+  to { transform: rotate(-0.6deg); opacity: 1; }
+}
+
+/* ---------- other possibilities ---------- */
+.others h3 { font-size: var(--step-0); font-weight: 600; margin: 0 0 0.6rem; }
+.others ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.others li { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.75rem; font-size: var(--step--1); }
+.others .bar { grid-column: 1 / -1; height: 5px; background: var(--rule); }
+.others .bar span { display: block; height: 100%; background: var(--ink-soft); }
+.others .pct { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+
+/* ---------- examples ---------- */
+.examples { margin-top: clamp(2.5rem, 6vw, 4rem); }
+.examples h2, .facts h2 { font-size: var(--step-2); font-weight: 700; letter-spacing: -0.01em; margin: 0 0 1rem; }
+
+.example-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.example {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  padding: 0.5rem 0.5rem 0.6rem;
+  cursor: pointer;
+  color: var(--ink);
+}
+.example:hover { border-color: var(--leaf); }
+.example[aria-pressed="true"] { border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
+.example img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.example span { display: block; margin-top: 0.45rem; font-size: var(--step--1); line-height: 1.3; }
+
+/* ---------- facts ---------- */
+.facts { margin-top: clamp(2.75rem, 6vw, 4.5rem); border-top: 1.5px solid var(--ink); padding-top: 1.75rem; }
+
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.25rem 2rem;
+  margin-bottom: 2rem;
+}
+.fact-grid p { margin: 0; color: var(--ink-soft); max-width: 22rem; }
+.fact-grid strong {
+  display: block;
+  color: var(--ink);
+  font-size: var(--step-2);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts h3 { font-size: var(--step-1); font-weight: 600; margin: 1.75rem 0 0.5rem; }
+.prose { max-width: 40rem; margin: 0; color: var(--ink-soft); }
+
+.classes { margin-top: 1.25rem; max-width: 52rem; }
+.classes summary { cursor: pointer; font-weight: 600; color: var(--leaf); }
+.classes ul { columns: 2 14rem; column-gap: 2rem; margin: 0.9rem 0 0; padding-left: 1.1rem; color: var(--ink-soft); font-size: var(--step--1); }
+.classes li { break-inside: avoid; margin-bottom: 0.2rem; }
+
+.footer { margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: var(--step--1); }
+.footer p { margin: 0 0 0.35rem; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 760px) {
+  .bench { grid-template-columns: 1fr; }
+  .drop { aspect-ratio: 4 / 3; }
+  .example-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drop.has-image::before, .drop.has-image::after { width: 14%; }
+  .slip-fields div { grid-template-columns: 7.25rem 1fr; }
+  .sheet-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slip.is-placed { animation: none; }
+  .drop { transition: none; }
+}
