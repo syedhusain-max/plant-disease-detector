@@ -8,11 +8,16 @@ Expects a folder of images with one sub-folder per class, e.g. the PlantVillage
         Apple___healthy/         *.jpg
         ...
 
+Optionally (--field-dir) it also trains on real field photos from the PlantDoc
+dataset, mapped onto the same classes. PlantDoc's own test folder is never used for
+training: it measures how well the model handles real-world photos.
+
 Writes the trained model, labels, metrics and charts to --out-dir, and (if
---app-dir is given) copies what the Gradio demo needs into that folder.
+--app-dir is given) copies what the demo needs into that folder.
 
 Example:
     python src/train.py --data-dir data/PlantVillage/raw/color --out-dir outputs --app-dir app
+    python src/train.py --data-dir data/PlantVillage/raw/color --field-dir data/PlantDoc-Dataset ...
 """
 
 import argparse
@@ -33,6 +38,38 @@ from keras import layers
 from sklearn.metrics import classification_report, confusion_matrix
 
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
+
+# PlantDoc folder name -> PlantVillage class name (same disease, same crop).
+FIELD_MAP = {
+    "Apple Scab Leaf": "Apple___Apple_scab",
+    "Apple leaf": "Apple___healthy",
+    "Apple rust leaf": "Apple___Cedar_apple_rust",
+    "Bell_pepper leaf": "Pepper,_bell___healthy",
+    "Bell_pepper leaf spot": "Pepper,_bell___Bacterial_spot",
+    "Blueberry leaf": "Blueberry___healthy",
+    "Cherry leaf": "Cherry_(including_sour)___healthy",
+    "Corn Gray leaf spot": "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot",
+    "Corn leaf blight": "Corn_(maize)___Northern_Leaf_Blight",
+    "Corn rust leaf": "Corn_(maize)___Common_rust_",
+    "Peach leaf": "Peach___healthy",
+    "Potato leaf early blight": "Potato___Early_blight",
+    "Potato leaf late blight": "Potato___Late_blight",
+    "Raspberry leaf": "Raspberry___healthy",
+    "Soyabean leaf": "Soybean___healthy",
+    "Squash Powdery mildew leaf": "Squash___Powdery_mildew",
+    "Strawberry leaf": "Strawberry___healthy",
+    "Tomato Early blight leaf": "Tomato___Early_blight",
+    "Tomato Septoria leaf spot": "Tomato___Septoria_leaf_spot",
+    "Tomato leaf": "Tomato___healthy",
+    "Tomato leaf bacterial spot": "Tomato___Bacterial_spot",
+    "Tomato leaf late blight": "Tomato___Late_blight",
+    "Tomato leaf mosaic virus": "Tomato___Tomato_mosaic_virus",
+    "Tomato leaf yellow virus": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
+    "Tomato mold leaf": "Tomato___Leaf_Mold",
+    "Tomato two spotted spider mites leaf": "Tomato___Spider_mites Two-spotted_spider_mite",
+    "grape leaf": "Grape___healthy",
+    "grape leaf black rot": "Grape___Black_rot",
+}
 
 
 # ----------------------------------------------------------------------------- data
@@ -64,6 +101,64 @@ def split_files(data_dir, val_frac, test_frac, seed, max_per_class=None):
         splits["val"] += [(str(f), idx) for f in files[n_test : n_test + n_val]]
         splits["train"] += [(str(f), idx) for f in files[n_test + n_val :]]
     return classes, splits
+
+
+def _dhash(path):
+    """Tiny perceptual fingerprint: equal for a photo and its resized/re-saved copies."""
+    from PIL import Image
+
+    with Image.open(path) as im:
+        a = np.asarray(im.convert("L").resize((9, 8), Image.BILINEAR), dtype=np.int16)
+    return (a[:, 1:] > a[:, :-1]).flatten()
+
+
+def load_field(field_dir, classes, val_frac, seed, max_per_class=None):
+    """PlantDoc field photos mapped onto our classes.
+
+    train/ is split into train + val; test/ is kept apart for the field test.
+    Training photos that are copies of a test photo are dropped, so the
+    field test stays honest.
+    """
+    field_dir = Path(field_dir)
+    index = {c: i for i, c in enumerate(classes)}
+
+    def items(split):
+        out = []
+        for folder in sorted(d for d in (field_dir / split).iterdir() if d.is_dir()):
+            if folder.name not in FIELD_MAP:
+                print(f"field: skipping unknown folder '{folder.name}'")
+                continue
+            label = index[FIELD_MAP[folder.name]]
+            out += [
+                (str(p), label)
+                for p in sorted(folder.iterdir())
+                if p.suffix.lower() in IMG_EXTS
+            ]
+        return out
+
+    test = items("test")
+    test_hashes = np.array([_dhash(p) for p, _ in test])
+    train_all, dropped = [], []
+    for p, label in items("train"):
+        if (test_hashes != _dhash(p)).sum(axis=1).min() <= 4:
+            dropped.append(p)
+        else:
+            train_all.append((p, label))
+
+    rng = random.Random(seed)
+    by_class = {}
+    for p, label in train_all:
+        by_class.setdefault(label, []).append((p, label))
+    train, val = [], []
+    for label in sorted(by_class):
+        group = by_class[label]
+        rng.shuffle(group)
+        if max_per_class:
+            group = group[:max_per_class]
+        n_val = max(1, int(len(group) * val_frac)) if len(group) > 2 else 0
+        val += group[:n_val]
+        train += group[n_val:]
+    return train, val, test, dropped
 
 
 def make_dataset(items, img_size, batch_size, shuffle, seed):
@@ -99,6 +194,8 @@ def build_model(n_classes, img_size, weights):
     x = layers.RandomFlip("horizontal")(inputs)  # augmentation: only active in training
     x = layers.RandomRotation(0.1)(x)
     x = layers.RandomZoom(0.1)(x)
+    x = layers.RandomBrightness(0.2)(x)  # field photos: uneven light
+    x = layers.RandomContrast(0.2)(x)
     x = layers.Rescaling(1.0 / 127.5, offset=-1.0)(x)  # MobileNetV2 expects -1..1
     x = base(x, training=False)  # keep BatchNorm in inference mode
     x = layers.GlobalAveragePooling2D()(x)
@@ -222,6 +319,18 @@ def main():
         default="imagenet",
         help="'imagenet' (normal) or 'none' (offline testing)",
     )
+    ap.add_argument(
+        "--field-dir",
+        default=None,
+        help="PlantDoc folder (with train/ and test/) to add real field photos",
+    )
+    ap.add_argument(
+        "--field-repeat",
+        type=int,
+        default=6,
+        help="Show each field training photo this many times per epoch",
+    )
+    ap.add_argument("--field-val-frac", type=float, default=0.15)
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
@@ -240,12 +349,27 @@ def main():
         f"{len(classes)} classes | train {len(splits['train'])} | val {len(splits['val'])} | test {len(splits['test'])}"
     )
 
-    train_ds = make_dataset(
-        splits["train"], args.img_size, args.batch_size, True, args.seed
-    )
-    val_ds = make_dataset(
-        splits["val"], args.img_size, args.batch_size, False, args.seed
-    )
+    field = None
+    if args.field_dir:
+        f_train, f_val, f_test, f_dropped = load_field(
+            args.field_dir, classes, args.field_val_frac, args.seed, args.max_per_class
+        )
+        field = {"train": f_train, "val": f_val, "test": f_test, "dropped": f_dropped}
+        print(
+            f"field photos | train {len(f_train)} (x{args.field_repeat}) | val {len(f_val)} | "
+            f"test {len(f_test)} | dropped {len(f_dropped)} copies of test photos"
+        )
+        (out / "field_split.json").write_text(
+            json.dumps(
+                {k: [p for p, _ in v] if k != "dropped" else v for k, v in field.items()},
+                indent=1,
+            )
+        )
+
+    train_items = splits["train"] + (field["train"] * args.field_repeat if field else [])
+    val_items = splits["val"] + (field["val"] if field else [])
+    train_ds = make_dataset(train_items, args.img_size, args.batch_size, True, args.seed)
+    val_ds = make_dataset(val_items, args.img_size, args.batch_size, False, args.seed)
     test_ds = make_dataset(
         splits["test"], args.img_size, args.batch_size, False, args.seed
     )
@@ -295,6 +419,27 @@ def main():
     )
     cm = confusion_matrix(y_true, y_pred, labels=list(range(len(classes))))
 
+    field_metrics = {}
+    if field:
+        f_true = np.array([label for _, label in field["test"]])
+        f_prob = model.predict(
+            make_dataset(field["test"], args.img_size, args.batch_size, False, args.seed),
+            verbose=0,
+        )
+        field_metrics = {
+            "field_test_accuracy": float(np.mean(f_prob.argmax(axis=1) == f_true)),
+            "field_test_top3_accuracy": float(
+                np.mean([t in np.argsort(p)[-3:] for t, p in zip(f_true, f_prob)])
+            ),
+            "field_images": {
+                "train": len(field["train"]),
+                "train_repeat": args.field_repeat,
+                "val": len(field["val"]),
+                "test": len(field["test"]),
+                "dropped_duplicates_of_test": len(field["dropped"]),
+            },
+        }
+
     model_path = out / "model.keras"
     model.save(model_path)
     (out / "labels.json").write_text(json.dumps(classes, indent=2))
@@ -306,6 +451,7 @@ def main():
         "weighted_f1": float(report["weighted avg"]["f1-score"]),
         "num_classes": len(classes),
         "num_images": {k: len(v) for k, v in splits.items()},
+        **field_metrics,
         "epochs_run": sum(len(h.history["accuracy"]) for h in histories),
         "train_minutes": round(train_minutes, 1),
         "inference_ms_per_image": round(time_inference(model, args.img_size), 1),
@@ -332,6 +478,14 @@ def main():
         f"| Macro F1 | {metrics['macro_f1']:.3f} |\n"
         f"| Classes | {metrics['num_classes']} |\n"
         f"| Test images | {metrics['num_images']['test']:,} |\n"
+        + (
+            f"| Field photos accuracy (PlantDoc test) | {metrics['field_test_accuracy']:.2%} |\n"
+            f"| Field photos top-3 accuracy | {metrics['field_test_top3_accuracy']:.2%} |\n"
+            f"| Field test photos | {metrics['field_images']['test']:,} |\n"
+            if field_metrics
+            else ""
+        )
+        + 
         f"| Model size | {metrics['model_size_mb']} MB |\n"
         f"| Inference (1 image) | {metrics['inference_ms_per_image']} ms |\n\n"
         "Hardest classes (lowest F1): "
